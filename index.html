@@ -99,7 +99,7 @@
 
     <div class="sec">
       <button class="dl" id="download">⬇  Download PNG (1080×1080)</button>
-      <div class="hint">Tip: every field updates the poster live. Swap any photo with your own, then download a ready-to-post square image.</div>
+      <div class="hint">Tip: every field updates the poster live. <b>Leave a field empty to hide that element</b> (badge, footer, a pill, a caption…). Swap any photo with your own, then download a ready-to-post square image.</div>
     </div>
   </div>
 
@@ -152,6 +152,7 @@ const TPL_DEFS = [
 ];
 
 const T = k => state.text[k] || '';
+const HAS = k => (state.text[k]||'').trim().length>0;
 const C = k => state.color[k];
 const I = k => state.img[k];
 
@@ -185,24 +186,30 @@ function titleBlock(cx, topY, align){
   align = align||'center';
   ctx.textAlign = align;
   // script
-  ctx.save(); ctx.shadowColor='rgba(3,28,44,0.55)'; ctx.shadowBlur=16; ctx.shadowOffsetY=3;
-  ctx.fillStyle=C('script'); ctx.textBaseline='top'; ctx.font='54px Sacramento';
-  ctx.fillText(T('scriptTop'), cx, topY); ctx.restore();
+  if(HAS('scriptTop')){
+    ctx.save(); ctx.shadowColor='rgba(3,28,44,0.55)'; ctx.shadowBlur=16; ctx.shadowOffsetY=3;
+    ctx.fillStyle=C('script'); ctx.textBaseline='top'; ctx.font='54px Sacramento';
+    ctx.fillText(T('scriptTop'), cx, topY); ctx.restore();
+  }
   // title
-  ctx.save(); ctx.shadowColor='rgba(3,26,42,0.55)'; ctx.shadowBlur=22; ctx.shadowOffsetY=4;
-  ctx.fillStyle=C('title'); ctx.textBaseline='top'; ctx.font='900 66px "Hanken Grotesk"'; ctx.letterSpacing='-1.5px';
-  ctx.fillText(T('title'), cx, topY+60); ctx.letterSpacing='0px'; ctx.restore();
+  if(HAS('title')){
+    ctx.save(); ctx.shadowColor='rgba(3,26,42,0.55)'; ctx.shadowBlur=22; ctx.shadowOffsetY=4;
+    ctx.fillStyle=C('title'); ctx.textBaseline='top'; ctx.font='900 66px "Hanken Grotesk"'; ctx.letterSpacing='-1.5px';
+    ctx.fillText(T('title'), cx, topY+60); ctx.letterSpacing='0px'; ctx.restore();
+  }
   // kicker with rules (center only)
   const ky = topY+152;
-  ctx.save(); ctx.fillStyle=C('kicker'); ctx.textBaseline='middle'; ctx.font='700 16px "Hanken Grotesk"'; ctx.letterSpacing='4px';
-  ctx.shadowColor='rgba(3,28,44,0.6)'; ctx.shadowBlur=10; ctx.shadowOffsetY=2;
-  const kw=ctx.measureText(T('kicker')).width; ctx.fillText(T('kicker'), cx, ky);
-  ctx.letterSpacing='0px'; ctx.shadowColor='transparent';
-  if(align==='center'){
-    ctx.strokeStyle='rgba(232,248,252,0.6)'; ctx.lineWidth=2; ctx.beginPath();
-    ctx.moveTo(cx-kw/2-58,ky); ctx.lineTo(cx-kw/2-12,ky); ctx.moveTo(cx+kw/2+12,ky); ctx.lineTo(cx+kw/2+58,ky); ctx.stroke();
+  if(HAS('kicker')){
+    ctx.save(); ctx.fillStyle=C('kicker'); ctx.textBaseline='middle'; ctx.font='700 16px "Hanken Grotesk"'; ctx.letterSpacing='4px';
+    ctx.shadowColor='rgba(3,28,44,0.6)'; ctx.shadowBlur=10; ctx.shadowOffsetY=2;
+    const kw=ctx.measureText(T('kicker')).width; ctx.fillText(T('kicker'), cx, ky);
+    ctx.letterSpacing='0px'; ctx.shadowColor='transparent';
+    if(align==='center'){
+      ctx.strokeStyle='rgba(232,248,252,0.6)'; ctx.lineWidth=2; ctx.beginPath();
+      ctx.moveTo(cx-kw/2-58,ky); ctx.lineTo(cx-kw/2-12,ky); ctx.moveTo(cx+kw/2+12,ky); ctx.lineTo(cx+kw/2+58,ky); ctx.stroke();
+    }
+    ctx.restore();
   }
-  ctx.restore();
   return ky+22;
 }
 
@@ -232,6 +239,7 @@ function circleInset(imgKey,cx,cy,r,caption){
 }
 
 function sealBadge(cx,cy,rot){
+  if(!HAS('badge1') && !HAS('badge2') && !HAS('badge3')) return;
   const r=66; ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot*Math.PI/180);
   ctx.save(); ctx.shadowColor='rgba(120,18,12,0.5)'; ctx.shadowBlur=30; ctx.shadowOffsetY=14; ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.fillStyle=C('badgeBg'); ctx.fill(); ctx.restore();
   ctx.beginPath(); ctx.arc(0,0,r-5,0,7); ctx.lineWidth=2.5; ctx.strokeStyle='rgba(255,255,255,0.9)'; ctx.stroke();
@@ -243,6 +251,7 @@ function sealBadge(cx,cy,rot){
 }
 
 function badge(cx,cy,rot){
+  if(!HAS('badge1') && !HAS('badge2') && !HAS('badge3')) return;
   const l1=T('badge1'),l2=T('badge2'),l3=T('badge3');
   ctx.font='900 24px "Hanken Grotesk"';
   const bw=Math.max(ctx.measureText(l2).width,ctx.measureText(l3).width)+46, bh=96;
@@ -273,15 +282,22 @@ function pill(text,icon,iconColor,x,y,iconS){
   ctx.fillText(text, x+22+iconS+10, y+h/2+1); return w;
 }
 function pillsRow(cx,y){
-  const w1=pillW(T('date'),22), w2=pillW(T('departure'),23), gap=16, tot=w1+gap+w2; let x=cx-tot/2;
-  pill(T('date'),calIcon,C('dateIcon'),x,y,22); pill(T('departure'),boatIcon,C('depIcon'),x+w1+gap,y,23);
+  const items=[];
+  if(HAS('date')) items.push(['date',calIcon,C('dateIcon'),22]);
+  if(HAS('departure')) items.push(['departure',boatIcon,C('depIcon'),23]);
+  if(!items.length) return;
+  const gap=16; let tot=0; items.forEach(it=>tot+=pillW(T(it[0]),it[3])); tot+=gap*(items.length-1);
+  let x=cx-tot/2;
+  items.forEach(it=>{ const w=pill(T(it[0]),it[1],it[2],x,y,it[3]); x+=w+gap; });
 }
 function pillsStackLeft(x,y){
-  pill(T('date'),calIcon,C('dateIcon'),x,y,22);
-  pill(T('departure'),boatIcon,C('depIcon'),x,y+66,23);
+  let cy=y;
+  if(HAS('date')){ pill(T('date'),calIcon,C('dateIcon'),x,cy,22); cy+=66; }
+  if(HAS('departure')){ pill(T('departure'),boatIcon,C('depIcon'),x,cy,23); }
 }
 
 function fbBar(cx,y){
+  if(!HAS('fbText')) return;
   const txt=T('fbText'); ctx.font='700 20px "Hanken Grotesk"'; const tw=ctx.measureText(txt).width;
   const circ=36,gap=14,padL=18,padR=26,h=66; const w=padL+circ+gap+tw+padR; const x=cx-w/2;
   ctx.save(); ctx.shadowColor='rgba(7,52,116,0.45)'; ctx.shadowBlur=32; ctx.shadowOffsetY=16; rr(x,y,w,h,h/2); ctx.fillStyle=C('fbBg'); ctx.fill(); ctx.restore();
