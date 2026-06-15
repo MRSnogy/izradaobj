@@ -6,7 +6,7 @@
 <title>Brač &amp; Blue Lagoon — Poster Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800;900&family=Sacramento&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Caveat:wght@500;700&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Hanken+Grotesk:wght@400;500;600;700;800;900&family=Inter:wght@400;600;800&family=Lato:wght@400;700;900&family=Montserrat:wght@400;700;800;900&family=Oswald:wght@500;700&family=Pacifico&family=Playfair+Display:wght@700;900&family=Poppins:wght@400;600;700;800&family=Sacramento&display=swap" rel="stylesheet">
 <style>
   *{ box-sizing:border-box; margin:0; padding:0; }
   :root{ --bg:#0e1820; --panel:#142430; --panel2:#1b3140; --line:#26404f; --txt:#dceaf2; --mut:#7fa0b2; --accent:#16b6d6; }
@@ -34,6 +34,13 @@
   .field label{ display:block; font-size:11px; color:var(--mut); margin-bottom:5px; font-weight:600; }
   .field input[type=text]{ width:100%; background:#0d1a22; border:1px solid var(--line); color:var(--txt); border-radius:8px; padding:9px 11px; font-size:13px; font-family:inherit; }
   .field input[type=text]:focus{ outline:none; border-color:var(--accent); }
+  .field select{ width:100%; background:#0d1a22; border:1px solid var(--line); color:var(--txt); border-radius:8px; padding:9px 11px; font-size:13px; font-family:inherit; cursor:pointer; }
+  .field select:focus{ outline:none; border-color:var(--accent); }
+  .frow{ display:grid; grid-template-columns:96px 1fr; align-items:center; gap:10px; margin-bottom:9px; }
+  .frow label{ font-size:11px; color:var(--mut); font-weight:600; }
+  .frow:last-child{ margin-bottom:0; }
+  .ghost{ width:100%; padding:9px; margin-top:9px; border:1px solid var(--line); border-radius:9px; background:#0d1a22; color:var(--mut); font-family:inherit; font-weight:700; font-size:12px; cursor:pointer; }
+  .ghost:hover{ border-color:var(--accent); color:var(--txt); }
 
   .colors{ display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; }
   .crow{ display:flex; align-items:center; gap:9px; }
@@ -55,8 +62,9 @@
 
   /* ===== STAGE ===== */
   .stage{ flex:1; height:100vh; display:flex; align-items:center; justify-content:center; padding:32px; background:radial-gradient(circle at 50% 30%, #15242f, #0a1219); overflow:auto; }
-  .frame{ width:min(640px, 78vh); aspect-ratio:1/1; box-shadow:0 30px 80px rgba(0,0,0,.5); border-radius:8px; overflow:hidden; }
-  canvas{ display:block; width:100%; height:100%; background:#0a4f6b; }
+  .frame{ position:relative; width:min(640px, 78vh); aspect-ratio:1/1; box-shadow:0 30px 80px rgba(0,0,0,.5); border-radius:8px; overflow:hidden; }
+  canvas{ display:block; width:100%; height:100%; background:#0a4f6b; touch-action:none; }
+  #ov{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   @media (max-width:880px){ body{ flex-direction:column; } .panel{ width:100%; height:auto; } .stage{ height:auto; } }
 </style>
 </head>
@@ -88,6 +96,16 @@
     </div>
 
     <div class="sec">
+      <h2>Fonts</h2>
+      <div id="fonts"></div>
+    </div>
+
+    <div class="sec">
+      <h2>Icons</h2>
+      <div id="icons"></div>
+    </div>
+
+    <div class="sec">
       <h2>Colours</h2>
       <div class="colors" id="colors"></div>
     </div>
@@ -98,13 +116,15 @@
     </div>
 
     <div class="sec">
+      <div class="field"><label>File name</label><input type="text" id="fname" value="brac-blue-lagoon"></div>
       <button class="dl" id="download">⬇  Download PNG (1080×1080)</button>
-      <div class="hint">Tip: every field updates the poster live. <b>Leave a field empty to hide that element</b> (badge, footer, a pill, a caption…). Swap any photo with your own, then download a ready-to-post square image.</div>
+      <button class="ghost" id="resetpos">↺  Reset layout positions</button>
+      <div class="hint">Tip: every field updates the poster live. <b>Leave a field empty to hide that element</b> (badge, footer, a pill, a caption…). <b>Click a photo or the badge on the poster</b> to move it; drag a corner handle to resize. Swap any photo with your own, then download a ready-to-post square image.</div>
     </div>
   </div>
 
   <div class="stage">
-    <div class="frame"><canvas id="poster" width="1080" height="1080"></canvas></div>
+    <div class="frame"><canvas id="poster" width="1080" height="1080"></canvas><svg id="ov" viewBox="0 0 1080 1080" preserveAspectRatio="none"></svg></div>
   </div>
 
 <script>
@@ -131,8 +151,28 @@ const state = {
     pillText:'#0b3f57', dateIcon:'#ff4a32', depIcon:'#0c84a6',
     fbBg:'#1877f2', fbText:'#ffffff'
   },
-  img: { bg:null, boat:null, exc1:null, exc2:null }
+  img: { bg:null, boat:null, exc1:null, exc2:null },
+  font: { title:'Hanken Grotesk', script:'Sacramento', kicker:'Hanken Grotesk', badge:'Hanken Grotesk', captions:'Sacramento', pills:'Hanken Grotesk', footer:'Hanken Grotesk' },
+  icon: { date:'calendar', departure:'boat', fb:'facebook' },
+  transform: {}   // key `${template}|${id}` -> {dx,dy,scale}; id in boat|exc1|exc2|badge
 };
+
+const FONT_SLOTS = [
+  ['title','Title'],['script','Script line'],['kicker','Sub-line'],
+  ['badge','Badge'],['captions','Captions'],['pills','Date / Departure'],['footer','Footer']
+];
+const FONT_LIST = [
+  'Hanken Grotesk','Montserrat','Poppins','Oswald','Anton','Bebas Neue',
+  'Archivo Black','Playfair Display','Inter','Lato',
+  'Sacramento','Pacifico','Dancing Script','Great Vibes','Caveat'
+];
+
+const ICON_SLOTS = [['date','Date pill'],['departure','Departure pill'],['fb','Footer']];
+const ICON_LABELS = [
+  ['none','No icon'],['calendar','Calendar'],['clock','Clock'],['pin','Location'],
+  ['boat','Boat'],['anchor','Anchor'],['tag','Price / tag'],['people','People'],
+  ['star','Star'],['phone','Phone'],['info','Info'],['facebook','Facebook'],['instagram','Instagram']
+];
 
 const COLOR_DEFS = [
   ['title','Title'],['script','Script'],['kicker','Sub-line'],
@@ -155,6 +195,22 @@ const T = k => state.text[k] || '';
 const HAS = k => (state.text[k]||'').trim().length>0;
 const C = k => state.color[k];
 const I = k => state.img[k];
+const fam = slot => '"'+state.font[slot]+'"';   // font family for a text slot
+
+/* ---------- move / resize state ---------- */
+let HITS = [];      // movable elements registered each draw: {id,cx,cy,bw,bh,s,w,h,rot}
+let SEL = null;     // currently selected element id
+function ovr(id){ const k=state.template+'|'+id; return state.transform[k] || (state.transform[k]={dx:0,dy:0,scale:1}); }
+function regHit(id,cx,cy,bw,bh,s,rotDeg){ const rot=(rotDeg||0)*Math.PI/180; HITS.push({id,cx,cy,bw,bh,s,w:bw*s,h:bh*s,rot}); }
+function regById(id){ for(const h of HITS) if(h.id===id) return h; return null; }
+function hitTest(px,py){
+  for(let i=HITS.length-1;i>=0;i--){ const h=HITS[i];
+    const dx=px-h.cx, dy=py-h.cy, c=Math.cos(-h.rot), s=Math.sin(-h.rot);
+    const lx=dx*c-dy*s, ly=dx*s+dy*c;
+    if(Math.abs(lx)<=h.w/2 && Math.abs(ly)<=h.h/2) return h.id;
+  }
+  return null;
+}
 
 /* ---------- canvas helpers ---------- */
 function cover(img,x,y,w,h){
@@ -188,19 +244,19 @@ function titleBlock(cx, topY, align){
   // script
   if(HAS('scriptTop')){
     ctx.save(); ctx.shadowColor='rgba(3,28,44,0.55)'; ctx.shadowBlur=16; ctx.shadowOffsetY=3;
-    ctx.fillStyle=C('script'); ctx.textBaseline='top'; ctx.font='54px Sacramento';
+    ctx.fillStyle=C('script'); ctx.textBaseline='top'; ctx.font='54px '+fam('script');
     ctx.fillText(T('scriptTop'), cx, topY); ctx.restore();
   }
   // title
   if(HAS('title')){
     ctx.save(); ctx.shadowColor='rgba(3,26,42,0.55)'; ctx.shadowBlur=22; ctx.shadowOffsetY=4;
-    ctx.fillStyle=C('title'); ctx.textBaseline='top'; ctx.font='900 66px "Hanken Grotesk"'; ctx.letterSpacing='-1.5px';
+    ctx.fillStyle=C('title'); ctx.textBaseline='top'; ctx.font='900 66px '+fam('title'); ctx.letterSpacing='-1.5px';
     ctx.fillText(T('title'), cx, topY+60); ctx.letterSpacing='0px'; ctx.restore();
   }
   // kicker with rules (center only)
   const ky = topY+152;
   if(HAS('kicker')){
-    ctx.save(); ctx.fillStyle=C('kicker'); ctx.textBaseline='middle'; ctx.font='700 16px "Hanken Grotesk"'; ctx.letterSpacing='4px';
+    ctx.save(); ctx.fillStyle=C('kicker'); ctx.textBaseline='middle'; ctx.font='700 16px '+fam('kicker'); ctx.letterSpacing='4px';
     ctx.shadowColor='rgba(3,28,44,0.6)'; ctx.shadowBlur=10; ctx.shadowOffsetY=2;
     const kw=ctx.measureText(T('kicker')).width; ctx.fillText(T('kicker'), cx, ky);
     ctx.letterSpacing='0px'; ctx.shadowColor='transparent';
@@ -215,53 +271,63 @@ function titleBlock(cx, topY, align){
 
 function hero(fx,fy,fw,imgH,rot){
   const padL=14,padT=14,fh=padT+imgH+16;
-  ctx.save(); ctx.translate(fx+fw/2,fy+fh/2); ctx.rotate(rot*Math.PI/180); ctx.translate(-fw/2,-fh/2);
+  const o=ovr('boat'), cx=fx+fw/2+o.dx, cy=fy+fh/2+o.dy, s=o.scale;
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot*Math.PI/180); ctx.scale(s,s); ctx.translate(-fw/2,-fh/2);
   ctx.save(); ctx.shadowColor='rgba(4,30,46,0.42)'; ctx.shadowBlur=55; ctx.shadowOffsetY=26; rr(0,0,fw,fh,5); ctx.fillStyle='#fff'; ctx.fill(); ctx.restore();
   const iw=fw-2*padL; ctx.save(); rr(padL,padT,iw,imgH,3); ctx.clip(); cover(I('boat'),padL,padT,iw,imgH);
   let gr=ctx.createLinearGradient(0,padT+imgH*0.6,0,padT+imgH); gr.addColorStop(0,'rgba(4,28,44,0)'); gr.addColorStop(1,'rgba(4,28,44,0.42)');
   ctx.fillStyle=gr; ctx.fillRect(padL,padT,iw,imgH); ctx.restore(); ctx.restore();
+  regHit('boat',cx,cy,fw,fh,s,rot);
 }
 
 function inset(imgKey,fx,fy,fw,rot,caption){
   const padL=10,padT=10,imgH=172,capH=42,fh=padT+imgH+capH;
-  ctx.save(); ctx.translate(fx+fw/2,fy+fh/2); ctx.rotate(rot*Math.PI/180); ctx.translate(-fw/2,-fh/2);
+  const o=ovr(imgKey), cx=fx+fw/2+o.dx, cy=fy+fh/2+o.dy, s=o.scale;
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot*Math.PI/180); ctx.scale(s,s); ctx.translate(-fw/2,-fh/2);
   ctx.save(); ctx.shadowColor='rgba(4,30,46,0.4)'; ctx.shadowBlur=38; ctx.shadowOffsetY=20; rr(0,0,fw,fh,4); ctx.fillStyle='#fff'; ctx.fill(); ctx.restore();
   const iw=fw-2*padL; ctx.save(); rr(padL,padT,iw,imgH,2); ctx.clip(); cover(I(imgKey),padL,padT,iw,imgH); ctx.restore();
-  ctx.fillStyle=C('caption'); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font='30px Sacramento';
+  ctx.fillStyle=C('caption'); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font='30px '+fam('captions');
   ctx.fillText(caption, fw/2, padT+imgH+capH/2+2); ctx.restore();
+  regHit(imgKey,cx,cy,fw,fh,s,rot);
 }
 
-function circleInset(imgKey,cx,cy,r,caption){
+function circleInset(imgKey,cx0,cy0,r0,caption){
+  const o=ovr(imgKey), cx=cx0+o.dx, cy=cy0+o.dy, r=r0*o.scale;
   ctx.save(); ctx.shadowColor='rgba(4,30,46,0.42)'; ctx.shadowBlur=34; ctx.shadowOffsetY=18;
   ctx.beginPath(); ctx.arc(cx,cy,r+7,0,7); ctx.fillStyle='#fff'; ctx.fill(); ctx.restore();
   ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.clip(); cover(I(imgKey),cx-r,cy-r,2*r,2*r); ctx.restore();
-  if(caption){ ctx.save(); ctx.shadowColor='rgba(3,28,44,0.6)'; ctx.shadowBlur=10; ctx.shadowOffsetY=2; ctx.fillStyle='#ffffff'; ctx.textAlign='center'; ctx.textBaseline='top'; ctx.font='30px Sacramento'; ctx.fillText(caption,cx,cy+r+12); ctx.restore(); }
+  if(caption){ ctx.save(); ctx.shadowColor='rgba(3,28,44,0.6)'; ctx.shadowBlur=10; ctx.shadowOffsetY=2; ctx.fillStyle='#ffffff'; ctx.textAlign='center'; ctx.textBaseline='top'; ctx.font='30px '+fam('captions'); ctx.fillText(caption,cx,cy+r+12); ctx.restore(); }
+  regHit(imgKey,cx,cy,2*r0,2*r0,o.scale,0);
 }
 
-function sealBadge(cx,cy,rot){
+function sealBadge(cx0,cy0,rot){
   if(!HAS('badge1') && !HAS('badge2') && !HAS('badge3')) return;
-  const r=66; ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot*Math.PI/180);
+  const r=66; const o=ovr('badge'), cx=cx0+o.dx, cy=cy0+o.dy, sc=o.scale;
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot*Math.PI/180); ctx.scale(sc,sc);
   ctx.save(); ctx.shadowColor='rgba(120,18,12,0.5)'; ctx.shadowBlur=30; ctx.shadowOffsetY=14; ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.fillStyle=C('badgeBg'); ctx.fill(); ctx.restore();
   ctx.beginPath(); ctx.arc(0,0,r-5,0,7); ctx.lineWidth=2.5; ctx.strokeStyle='rgba(255,255,255,0.9)'; ctx.stroke();
   ctx.fillStyle=C('badgeText'); ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.font='800 12px "Hanken Grotesk"'; ctx.letterSpacing='2px'; ctx.fillText(T('badge1'),0,-31); ctx.letterSpacing='0px';
-  ctx.font='900 23px "Hanken Grotesk"'; ctx.fillText(T('badge2'),0,-4);
-  ctx.font='900 20px "Hanken Grotesk"'; ctx.fillText(T('badge3'),0,22);
+  ctx.font='800 12px '+fam('badge'); ctx.letterSpacing='2px'; ctx.fillText(T('badge1'),0,-31); ctx.letterSpacing='0px';
+  ctx.font='900 23px '+fam('badge'); ctx.fillText(T('badge2'),0,-4);
+  ctx.font='900 20px '+fam('badge'); ctx.fillText(T('badge3'),0,22);
   ctx.restore();
+  regHit('badge',cx,cy,2*r,2*r,sc,rot);
 }
 
-function badge(cx,cy,rot){
+function badge(cx0,cy0,rot){
   if(!HAS('badge1') && !HAS('badge2') && !HAS('badge3')) return;
   const l1=T('badge1'),l2=T('badge2'),l3=T('badge3');
-  ctx.font='900 24px "Hanken Grotesk"';
+  ctx.font='900 24px '+fam('badge');
   const bw=Math.max(ctx.measureText(l2).width,ctx.measureText(l3).width)+46, bh=96;
-  ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot*Math.PI/180); ctx.translate(-bw/2,-bh/2);
+  const o=ovr('badge'), cx=cx0+o.dx, cy=cy0+o.dy, sc=o.scale;
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot*Math.PI/180); ctx.scale(sc,sc); ctx.translate(-bw/2,-bh/2);
   ctx.save(); ctx.shadowColor='rgba(120,18,12,0.5)'; ctx.shadowBlur=34; ctx.shadowOffsetY=16; rr(0,0,bw,bh,14); ctx.fillStyle=C('badgeBg'); ctx.fill(); ctx.restore();
   rr(2.5,2.5,bw-5,bh-5,11.5); ctx.lineWidth=2.5; ctx.strokeStyle='rgba(255,255,255,0.92)'; ctx.stroke();
   ctx.fillStyle=C('badgeText'); ctx.textAlign='center'; ctx.textBaseline='top';
-  ctx.font='800 13px "Hanken Grotesk"'; ctx.letterSpacing='3px'; ctx.fillText(l1,bw/2+1.5,16); ctx.letterSpacing='0px';
-  ctx.font='900 24px "Hanken Grotesk"'; ctx.letterSpacing='0.4px'; ctx.fillText(l2,bw/2,37); ctx.fillText(l3,bw/2,63); ctx.letterSpacing='0px';
+  ctx.font='800 13px '+fam('badge'); ctx.letterSpacing='3px'; ctx.fillText(l1,bw/2+1.5,16); ctx.letterSpacing='0px';
+  ctx.font='900 24px '+fam('badge'); ctx.letterSpacing='0.4px'; ctx.fillText(l2,bw/2,37); ctx.fillText(l3,bw/2,63); ctx.letterSpacing='0px';
   ctx.restore();
+  regHit('badge',cx,cy,bw,bh,sc,rot);
 }
 
 /* icons */
@@ -272,41 +338,79 @@ function boatIcon(x,y,s,c){ ctx.save(); ctx.translate(x,y); ctx.scale(s/24,s/24)
   ctx.stroke(new Path2D('M22 18H2a4 4 0 0 0 4 4h12a4 4 0 0 0 4-4Z'));
   ctx.stroke(new Path2D('M21 14 10 2 3 14h18Z'));
   ctx.beginPath(); ctx.moveTo(10,2); ctx.lineTo(10,18); ctx.stroke(); ctx.restore(); }
+function clockIcon(x,y,s,c){ ctx.save(); ctx.translate(x,y); ctx.scale(s/24,s/24); ctx.strokeStyle=c; ctx.lineWidth=2.1; ctx.lineJoin='round'; ctx.lineCap='round';
+  ctx.beginPath(); ctx.arc(12,12,9,0,7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(12,7); ctx.lineTo(12,12); ctx.lineTo(16.5,14); ctx.stroke(); ctx.restore(); }
+function pinIcon(x,y,s,c){ ctx.save(); ctx.translate(x,y); ctx.scale(s/24,s/24); ctx.strokeStyle=c; ctx.lineWidth=2.1; ctx.lineJoin='round'; ctx.lineCap='round';
+  ctx.stroke(new Path2D('M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z'));
+  ctx.beginPath(); ctx.arc(12,10,2.6,0,7); ctx.stroke(); ctx.restore(); }
+function anchorIcon(x,y,s,c){ ctx.save(); ctx.translate(x,y); ctx.scale(s/24,s/24); ctx.strokeStyle=c; ctx.lineWidth=2.1; ctx.lineJoin='round'; ctx.lineCap='round';
+  ctx.beginPath(); ctx.arc(12,5,2.5,0,7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(12,7.5); ctx.lineTo(12,21); ctx.moveTo(6,12); ctx.lineTo(18,12); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(4,15.5); ctx.quadraticCurveTo(5,21,12,21); ctx.quadraticCurveTo(19,21,20,15.5); ctx.stroke(); ctx.restore(); }
+function tagIcon(x,y,s,c){ ctx.save(); ctx.translate(x,y); ctx.scale(s/24,s/24); ctx.strokeStyle=c; ctx.lineWidth=2.1; ctx.lineJoin='round'; ctx.lineCap='round';
+  ctx.stroke(new Path2D('M3 12 12 3h7v7l-9 9-7-7Z'));
+  ctx.beginPath(); ctx.arc(15.5,7.5,1.5,0,7); ctx.fillStyle=c; ctx.fill(); ctx.restore(); }
+function peopleIcon(x,y,s,c){ ctx.save(); ctx.translate(x,y); ctx.scale(s/24,s/24); ctx.strokeStyle=c; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.lineCap='round';
+  ctx.beginPath(); ctx.arc(9,8,3.2,0,7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(3.5,20); ctx.quadraticCurveTo(3.5,13.5,9,13.5); ctx.quadraticCurveTo(14.5,13.5,14.5,20); ctx.stroke();
+  ctx.beginPath(); ctx.arc(17,8.5,2.6,0,7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(16,13.9); ctx.quadraticCurveTo(20.5,14.3,20.5,20); ctx.stroke(); ctx.restore(); }
+function starIcon(x,y,s,c){ ctx.save(); ctx.translate(x,y); ctx.scale(s/24,s/24); ctx.fillStyle=c;
+  ctx.beginPath(); for(let i=0;i<5;i++){ const a=-Math.PI/2+i*2*Math.PI/5, a2=a+Math.PI/5, R=10,rr2=4.3;
+    const fx=12+R*Math.cos(a), fy=12+R*Math.sin(a); if(i===0)ctx.moveTo(fx,fy); else ctx.lineTo(fx,fy);
+    ctx.lineTo(12+rr2*Math.cos(a2),12+rr2*Math.sin(a2)); } ctx.closePath(); ctx.fill(); ctx.restore(); }
+function phoneIcon(x,y,s,c){ ctx.save(); ctx.translate(x,y); ctx.scale(s/24,s/24); ctx.strokeStyle=c; ctx.lineWidth=2.1; ctx.lineJoin='round'; ctx.lineCap='round';
+  ctx.stroke(new Path2D('M6.5 3.5 9 4l1 4-2 1.5a12 12 0 0 0 6 6l1.5-2 4 1 .5 2.5a2 2 0 0 1-2 2C10 19 5 14 4.5 5.5a2 2 0 0 1 2-2Z')); ctx.restore(); }
+function infoIcon(x,y,s,c){ ctx.save(); ctx.translate(x,y); ctx.scale(s/24,s/24); ctx.strokeStyle=c; ctx.lineWidth=2.1; ctx.lineCap='round';
+  ctx.beginPath(); ctx.arc(12,12,9,0,7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(12,11); ctx.lineTo(12,16.5); ctx.stroke();
+  ctx.beginPath(); ctx.lineWidth=2.6; ctx.moveTo(12,7.7); ctx.lineTo(12.01,7.7); ctx.stroke(); ctx.restore(); }
+function fbIcon(x,y,s,c){ ctx.save(); ctx.translate(x,y); ctx.scale(s/24,s/24); ctx.fillStyle=c;
+  ctx.fill(new Path2D('M13.5 21v-8h2.7l.4-3.1h-3.1V7.9c0-.9.25-1.5 1.55-1.5h1.65V3.6c-.29-.04-1.28-.12-2.43-.12-2.4 0-4.04 1.47-4.04 4.16v2.32H7.5V13h2.72v8h3.28Z')); ctx.restore(); }
+function igIcon(x,y,s,c){ ctx.save(); ctx.translate(x,y); ctx.scale(s/24,s/24); ctx.strokeStyle=c; ctx.lineWidth=2; ctx.lineJoin='round';
+  ctx.beginPath(); ctx.roundRect(3.5,3.5,17,17,5); ctx.stroke();
+  ctx.beginPath(); ctx.arc(12,12,4.2,0,7); ctx.stroke();
+  ctx.beginPath(); ctx.arc(17,7,1.1,0,7); ctx.fillStyle=c; ctx.fill(); ctx.restore(); }
+const ICONS = { none:null, calendar:calIcon, clock:clockIcon, pin:pinIcon, boat:boatIcon, anchor:anchorIcon,
+  tag:tagIcon, people:peopleIcon, star:starIcon, phone:phoneIcon, info:infoIcon, facebook:fbIcon, instagram:igIcon };
+const ICN = slot => ICONS[state.icon[slot]] || null;   // resolves selected icon fn (null = hidden)
 
-function pillW(text,iconS){ ctx.font='800 21px "Hanken Grotesk"'; return 22+iconS+10+ctx.measureText(text).width+22; }
-function pill(text,icon,iconColor,x,y,iconS){
-  const w=pillW(text,iconS), h=54;
+function pillW(text,iconS,iconFn){ ctx.font='800 21px '+fam('pills'); const tw=ctx.measureText(text).width; return iconFn ? 22+iconS+10+tw+22 : 22+tw+22; }
+function pill(text,iconFn,iconColor,x,y,iconS){
+  const w=pillW(text,iconS,iconFn), h=54;
   ctx.save(); ctx.shadowColor='rgba(4,30,46,0.3)'; ctx.shadowBlur=26; ctx.shadowOffsetY=12; rr(x,y,w,h,h/2); ctx.fillStyle='#fff'; ctx.fill(); ctx.restore();
-  icon(x+22, y+(h-iconS)/2, iconS, iconColor);
-  ctx.fillStyle=C('pillText'); ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.font='800 21px "Hanken Grotesk"';
-  ctx.fillText(text, x+22+iconS+10, y+h/2+1); return w;
+  let tx=x+22;
+  if(iconFn){ iconFn(x+22, y+(h-iconS)/2, iconS, iconColor); tx=x+22+iconS+10; }
+  ctx.fillStyle=C('pillText'); ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.font='800 21px '+fam('pills');
+  ctx.fillText(text, tx, y+h/2+1); return w;
 }
 function pillsRow(cx,y){
   const items=[];
-  if(HAS('date')) items.push(['date',calIcon,C('dateIcon'),22]);
-  if(HAS('departure')) items.push(['departure',boatIcon,C('depIcon'),23]);
+  if(HAS('date')) items.push(['date',ICN('date'),C('dateIcon'),22]);
+  if(HAS('departure')) items.push(['departure',ICN('departure'),C('depIcon'),23]);
   if(!items.length) return;
-  const gap=16; let tot=0; items.forEach(it=>tot+=pillW(T(it[0]),it[3])); tot+=gap*(items.length-1);
+  const gap=16; let tot=0; items.forEach(it=>tot+=pillW(T(it[0]),it[3],it[1])); tot+=gap*(items.length-1);
   let x=cx-tot/2;
   items.forEach(it=>{ const w=pill(T(it[0]),it[1],it[2],x,y,it[3]); x+=w+gap; });
 }
 function pillsStackLeft(x,y){
   let cy=y;
-  if(HAS('date')){ pill(T('date'),calIcon,C('dateIcon'),x,cy,22); cy+=66; }
-  if(HAS('departure')){ pill(T('departure'),boatIcon,C('depIcon'),x,cy,23); }
+  if(HAS('date')){ pill(T('date'),ICN('date'),C('dateIcon'),x,cy,22); cy+=66; }
+  if(HAS('departure')){ pill(T('departure'),ICN('departure'),C('depIcon'),x,cy,23); }
 }
 
 function fbBar(cx,y){
   if(!HAS('fbText')) return;
-  const txt=T('fbText'); ctx.font='700 20px "Hanken Grotesk"'; const tw=ctx.measureText(txt).width;
-  const circ=36,gap=14,padL=18,padR=26,h=66; const w=padL+circ+gap+tw+padR; const x=cx-w/2;
+  const txt=T('fbText'); ctx.font='700 20px '+fam('footer'); const tw=ctx.measureText(txt).width;
+  const iconFn=ICN('fb'), hasIcon=!!iconFn;
+  const circ=36,gap=14,padL=18,padR=26,h=66; const w=(hasIcon?padL+circ+gap:padL)+tw+padR; const x=cx-w/2;
   ctx.save(); ctx.shadowColor='rgba(7,52,116,0.45)'; ctx.shadowBlur=32; ctx.shadowOffsetY=16; rr(x,y,w,h,h/2); ctx.fillStyle=C('fbBg'); ctx.fill(); ctx.restore();
   rr(x+1,y+1,w-2,h-2,(h-2)/2); ctx.lineWidth=2; ctx.strokeStyle='rgba(255,255,255,0.28)'; ctx.stroke();
-  const cxp=x+padL+circ/2, cyp=y+h/2; ctx.beginPath(); ctx.arc(cxp,cyp,circ/2,0,7); ctx.fillStyle='#fff'; ctx.fill();
-  ctx.save(); ctx.translate(cxp-10,cyp-10); ctx.scale(20/24,20/24); ctx.fillStyle=C('fbBg');
-  ctx.fill(new Path2D('M13.5 21v-8h2.7l.4-3.1h-3.1V7.9c0-.9.25-1.5 1.55-1.5h1.65V3.6c-.29-.04-1.28-.12-2.43-.12-2.4 0-4.04 1.47-4.04 4.16v2.32H7.5V13h2.72v8h3.28Z')); ctx.restore();
-  ctx.fillStyle=C('fbText'); ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.font='700 20px "Hanken Grotesk"';
-  ctx.fillText(txt, x+padL+circ+gap, cyp+1);
+  const cyp=y+h/2; let tx=x+padL;
+  if(hasIcon){ const cxp=x+padL+circ/2; ctx.beginPath(); ctx.arc(cxp,cyp,circ/2,0,7); ctx.fillStyle='#fff'; ctx.fill(); iconFn(cxp-10,cyp-10,20,C('fbBg')); tx=x+padL+circ+gap; }
+  ctx.fillStyle=C('fbText'); ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.font='700 20px '+fam('footer');
+  ctx.fillText(txt, tx, cyp+1);
 }
 
 /* ---------- templates ---------- */
@@ -336,11 +440,11 @@ const templates = {
     const x0=70;
     ctx.textAlign='left';
     ctx.save(); ctx.shadowColor='rgba(3,28,44,0.55)'; ctx.shadowBlur=16; ctx.shadowOffsetY=3;
-    ctx.fillStyle=C('script'); ctx.textBaseline='top'; ctx.font='52px Sacramento'; ctx.fillText(T('scriptTop'),x0,96); ctx.restore();
+    ctx.fillStyle=C('script'); ctx.textBaseline='top'; ctx.font='52px '+fam('script'); ctx.fillText(T('scriptTop'),x0,96); ctx.restore();
     ctx.save(); ctx.shadowColor='rgba(3,26,42,0.55)'; ctx.shadowBlur=22; ctx.shadowOffsetY=4;
-    ctx.fillStyle=C('title'); ctx.textBaseline='top'; ctx.font='900 60px "Hanken Grotesk"'; ctx.letterSpacing='-1px';
+    ctx.fillStyle=C('title'); ctx.textBaseline='top'; ctx.font='900 60px '+fam('title'); ctx.letterSpacing='-1px';
     const lines=wrapLines(T('title'),400); let ty=152; for(const ln of lines){ ctx.fillText(ln,x0,ty); ty+=60; } ctx.letterSpacing='0px'; ctx.restore();
-    ctx.save(); ctx.fillStyle=C('kicker'); ctx.textBaseline='top'; ctx.font='700 16px "Hanken Grotesk"'; ctx.letterSpacing='3px';
+    ctx.save(); ctx.fillStyle=C('kicker'); ctx.textBaseline='top'; ctx.font='700 16px '+fam('kicker'); ctx.letterSpacing='3px';
     ctx.shadowColor='rgba(3,28,44,0.6)'; ctx.shadowBlur=10; ctx.shadowOffsetY=2; ctx.fillText(T('kicker'),x0,ty+12); ctx.letterSpacing='0px'; ctx.restore();
     pillsStackLeft(x0,ty+58);
     badge(x0+92,ty+228,-5);
@@ -356,10 +460,11 @@ const templates = {
     // three frames in a row, boat in centre larger
     inset('exc1',92,360,250,-6,T('caption1'));
     (function(){ const fx=372,fy=330,fw=336,imgH=300,padL=12,padT=12,fh=padT+imgH+16,rot=0;
-      ctx.save(); ctx.translate(fx+fw/2,fy+fh/2); ctx.rotate(rot); ctx.translate(-fw/2,-fh/2);
+      const o=ovr('boat'), cx=fx+fw/2+o.dx, cy=fy+fh/2+o.dy, s=o.scale;
+      ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot); ctx.scale(s,s); ctx.translate(-fw/2,-fh/2);
       ctx.save(); ctx.shadowColor='rgba(4,30,46,0.42)'; ctx.shadowBlur=50; ctx.shadowOffsetY=24; rr(0,0,fw,fh,5); ctx.fillStyle='#fff'; ctx.fill(); ctx.restore();
       const iw=fw-2*padL; ctx.save(); rr(padL,padT,iw,imgH,3); ctx.clip(); cover(I('boat'),padL,padT,iw,imgH); ctx.restore();
-      ctx.restore(); })();
+      ctx.restore(); regHit('boat',cx,cy,fw,fh,s,0); })();
     inset('exc2',738,372,250,6,T('caption2'));
     badge(918,318,8);
     pillsRow(540,742);
@@ -401,10 +506,10 @@ const templates = {
     inset('boat',46,356,240,2.5,'');
     inset('exc2',58,620,240,-3,T('caption2'));
     const x0=372; ctx.textAlign='left';
-    ctx.save(); ctx.shadowColor='rgba(3,28,44,0.55)'; ctx.shadowBlur=16; ctx.shadowOffsetY=3; ctx.fillStyle=C('script'); ctx.textBaseline='top'; ctx.font='50px Sacramento'; ctx.fillText(T('scriptTop'),x0,150); ctx.restore();
-    ctx.save(); ctx.shadowColor='rgba(3,26,42,0.55)'; ctx.shadowBlur=22; ctx.shadowOffsetY=4; ctx.fillStyle=C('title'); ctx.textBaseline='top'; ctx.font='900 62px "Hanken Grotesk"'; ctx.letterSpacing='-1px';
+    ctx.save(); ctx.shadowColor='rgba(3,28,44,0.55)'; ctx.shadowBlur=16; ctx.shadowOffsetY=3; ctx.fillStyle=C('script'); ctx.textBaseline='top'; ctx.font='50px '+fam('script'); ctx.fillText(T('scriptTop'),x0,150); ctx.restore();
+    ctx.save(); ctx.shadowColor='rgba(3,26,42,0.55)'; ctx.shadowBlur=22; ctx.shadowOffsetY=4; ctx.fillStyle=C('title'); ctx.textBaseline='top'; ctx.font='900 62px '+fam('title'); ctx.letterSpacing='-1px';
     var Hlines=wrapLines(T('title'),600); var Hty=208; for(var hi=0;hi<Hlines.length;hi++){ ctx.fillText(Hlines[hi],x0,Hty); Hty+=62; } ctx.letterSpacing='0px'; ctx.restore();
-    ctx.save(); ctx.fillStyle=C('kicker'); ctx.textBaseline='top'; ctx.font='700 16px "Hanken Grotesk"'; ctx.letterSpacing='3px'; ctx.shadowColor='rgba(3,28,44,0.6)'; ctx.shadowBlur=10; ctx.shadowOffsetY=2; ctx.fillText(T('kicker'),x0,Hty+14); ctx.letterSpacing='0px'; ctx.restore();
+    ctx.save(); ctx.fillStyle=C('kicker'); ctx.textBaseline='top'; ctx.font='700 16px '+fam('kicker'); ctx.letterSpacing='3px'; ctx.shadowColor='rgba(3,28,44,0.6)'; ctx.shadowBlur=10; ctx.shadowOffsetY=2; ctx.fillText(T('kicker'),x0,Hty+14); ctx.letterSpacing='0px'; ctx.restore();
     pillsStackLeft(x0,Hty+58);
     badge(x0+94,Hty+232,-5);
     fbBar(540,958);
@@ -412,7 +517,41 @@ const templates = {
 };
 
 /* ---------- render ---------- */
-function draw(){ ctx.clearRect(0,0,W,W); ctx.save(); (templates[state.template]||templates.A)(); ctx.restore(); }
+function draw(){ HITS=[]; ctx.clearRect(0,0,W,W); ctx.save(); (templates[state.template]||templates.A)(); ctx.restore(); syncOverlay(); }
+
+/* ---------- selection overlay + drag/resize (photos + badge) ---------- */
+const ov = document.getElementById('ov');
+let drag = null;   // {mode:'move'|'resize', id, last}
+function corners(h){ const hw=h.w/2,hh=h.h/2,c=Math.cos(h.rot),s=Math.sin(h.rot);
+  return [[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([lx,ly])=>[h.cx+lx*c-ly*s, h.cy+lx*s+ly*c]); }
+function nearCorner(h,p){ const cs=corners(h); for(let i=0;i<4;i++){ if(Math.hypot(p.x-cs[i][0],p.y-cs[i][1])<30) return i; } return -1; }
+function syncOverlay(){
+  const h = SEL ? regById(SEL) : null;
+  if(!h){ ov.innerHTML=''; return; }
+  const cs=corners(h); const pts=cs.map(c=>c[0].toFixed(1)+','+c[1].toFixed(1)).join(' ');
+  let s='<polygon points="'+pts+'" fill="none" stroke="#16b6d6" stroke-width="3" stroke-dasharray="11 8"/>';
+  cs.forEach(c=>{ s+='<circle cx="'+c[0].toFixed(1)+'" cy="'+c[1].toFixed(1)+'" r="13" fill="#16b6d6" stroke="#fff" stroke-width="3"/>'; });
+  ov.innerHTML=s;
+}
+function toCanvas(e){ const r=canvas.getBoundingClientRect(); return { x:(e.clientX-r.left)/r.width*W, y:(e.clientY-r.top)/r.height*W }; }
+canvas.addEventListener('pointerdown', e=>{
+  const p=toCanvas(e);
+  if(SEL){ const h=regById(SEL); if(h && nearCorner(h,p)>=0){ drag={mode:'resize',id:SEL}; canvas.setPointerCapture(e.pointerId); e.preventDefault(); return; } }
+  const id=hitTest(p.x,p.y);
+  if(id){ SEL=id; drag={mode:'move',id,last:p}; canvas.setPointerCapture(e.pointerId); draw(); }
+  else if(SEL){ SEL=null; draw(); }
+});
+canvas.addEventListener('pointermove', e=>{
+  const p=toCanvas(e);
+  if(!drag){ let cur='default'; if(SEL){ const h=regById(SEL); if(h && nearCorner(h,p)>=0) cur='nwse-resize'; } if(cur==='default' && hitTest(p.x,p.y)) cur='move'; canvas.style.cursor=cur; return; }
+  const o=ovr(drag.id);
+  if(drag.mode==='move'){ o.dx+=p.x-drag.last.x; o.dy+=p.y-drag.last.y; drag.last=p; }
+  else { const h=regById(drag.id); if(h){ const baseDiag=0.5*Math.hypot(h.bw,h.bh); o.scale=Math.max(0.3,Math.min(3,Math.hypot(p.x-h.cx,p.y-h.cy)/baseDiag)); } }
+  draw();
+});
+function endDrag(){ drag=null; }
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
 
 /* ---------- UI build ---------- */
 function buildTemplates(){
@@ -430,10 +569,33 @@ function buildTemplates(){
   TPL_DEFS.forEach(([k,name])=>{
     const d=document.createElement('div'); d.className='tpl'+(k===state.template?' active':''); d.dataset.k=k;
     d.innerHTML='<svg viewBox="0 0 100 62">'+minis[k]+'</svg><span>'+name+'</span>';
-    d.onclick=()=>{ state.template=k; [...wrap.children].forEach(c=>c.classList.toggle('active',c.dataset.k===k)); draw(); };
+    d.onclick=()=>{ state.template=k; SEL=null; [...wrap.children].forEach(c=>c.classList.toggle('active',c.dataset.k===k)); draw(); };
     wrap.appendChild(d);
   });
 }
+function buildFonts(){
+  const wrap=document.getElementById('fonts');
+  FONT_SLOTS.forEach(([slot,label])=>{
+    const row=document.createElement('div'); row.className='frow';
+    const lb=document.createElement('label'); lb.textContent=label;
+    const sel=document.createElement('select');
+    FONT_LIST.forEach(name=>{ const op=document.createElement('option'); op.value=name; op.textContent=name; op.style.fontFamily='"'+name+'"'; if(name===state.font[slot]) op.selected=true; sel.appendChild(op); });
+    sel.onchange=()=>{ state.font[slot]=sel.value; useFont(sel.value); };
+    row.append(lb,sel); wrap.appendChild(row);
+  });
+}
+function buildIcons(){
+  const wrap=document.getElementById('icons');
+  ICON_SLOTS.forEach(([slot,label])=>{
+    const row=document.createElement('div'); row.className='frow';
+    const lb=document.createElement('label'); lb.textContent=label;
+    const sel=document.createElement('select');
+    ICON_LABELS.forEach(([key,name])=>{ const op=document.createElement('option'); op.value=key; op.textContent=name; if(key===state.icon[slot]) op.selected=true; sel.appendChild(op); });
+    sel.onchange=()=>{ state.icon[slot]=sel.value; draw(); };
+    row.append(lb,sel); wrap.appendChild(row);
+  });
+}
+async function useFont(name){ try{ await Promise.all([document.fonts.load('900 60px "'+name+'"'),document.fonts.load('400 40px "'+name+'"')]); }catch(e){} draw(); }
 function buildColors(){
   const wrap=document.getElementById('colors');
   COLOR_DEFS.forEach(([k,label])=>{
@@ -466,14 +628,23 @@ function buildText(){
 
 /* ---------- download ---------- */
 document.getElementById('download').onclick=()=>{
+  let name=(document.getElementById('fname').value||'').trim().replace(/\.png$/i,'').replace(/[^\w\- ]+/g,'').replace(/\s+/g,'-').replace(/^-+|-+$/g,'') || 'poster';
+  const wasSel=SEL; SEL=null; draw();   // hide selection handles for the export (they live on the SVG overlay, but be safe)
   canvas.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b);
-    a.download='brac-blue-lagoon.png'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }, 'image/png');
+    a.download=name+'.png'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    SEL=wasSel; draw(); }, 'image/png');
+};
+
+/* ---------- reset positions for the current layout ---------- */
+document.getElementById('resetpos').onclick=()=>{
+  Object.keys(state.transform).forEach(k=>{ if(k.indexOf(state.template+'|')===0) delete state.transform[k]; });
+  SEL=null; draw();
 };
 
 /* ---------- boot ---------- */
 function loadImg(src){ return new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src; }); }
 async function boot(){
-  buildTemplates(); buildColors(); buildImages(); buildText();
+  buildTemplates(); buildColors(); buildImages(); buildText(); buildFonts(); buildIcons();
   const [b,bo,e1,e2]=await Promise.all([loadImg(DEFAULTS.bg),loadImg(DEFAULTS.boat),loadImg(DEFAULTS.exc1),loadImg(DEFAULTS.exc2)]);
   state.img={bg:b,boat:bo,exc1:e1,exc2:e2};
   try{ await Promise.all([

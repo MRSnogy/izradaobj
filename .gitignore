@@ -1,0 +1,3 @@
+# Local dev helpers (preview server / launch config) — not part of the app
+.claude/
+_check.js

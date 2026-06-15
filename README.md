@@ -8,9 +8,12 @@ A single-file, offline-capable HTML app for making a **1080×1080** promo poster
 ## Features
 - **8 layout styles** — Classic, Corners, Split, Triptych, Showcase, Cascade, Portholes, Filmstrip.
 - **Editable text** — title, script line, sub-line, badge, date, departure, photo captions, footer offer.
+- **Per-element fonts** — pick a different Google font for the title, script, sub-line, badge, captions, pills and footer (15 fonts to choose from).
 - **Editable colours** — title, script, sub-line, badge fill & text, captions, pills, icons, footer bar.
+- **Move & resize on the poster** — click any photo or the badge to select it, drag to reposition, drag a corner handle to scale. Positions are remembered per layout; **Reset layout positions** clears them.
+- **Swappable icons** — the Date pill, Departure pill and Footer each get an icon picker (calendar, clock, location, boat, anchor, price tag, people, star, phone, info, Facebook, Instagram) — or hide the icon entirely.
 - **Swap any image** — background, main boat, and both excursion photos (your uploads stay in the browser).
-- **Download PNG** — exports a pixel-exact 1080×1080 image, ready to post.
+- **Download PNG** — choose the file name, then export a pixel-exact 1080×1080 image, ready to post.
 
 Default photos are embedded in the file, so it works fully offline (an internet connection is only
 needed the first time, to load the web fonts).
